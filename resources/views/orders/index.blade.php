@@ -1,5 +1,18 @@
 @include('header.head')
 
+<style>
+    /* garis & jarak sobek */
+.tear {
+    margin: 22px 0 36px;
+    border-top: 2px dashed #333;
+    padding-top: 4px;
+    text-align: center;
+    font-size: 10px;
+    color: #555;
+    letter-spacing: 1px;
+}
+.receipt.kitchen { padding-bottom: 40px; }
+</style>
 
 <body class="bg-[#F2F2F0] h-screen overflow-hidden">
     @include('header.sidebar')
@@ -31,6 +44,7 @@
                             'Makanan' => '🍲',
                             'Minuman' => '🍵',
                             'Carwash' => '🚗',
+                            'Penitipan' => '📦',
                         ];
                     @endphp
 
@@ -81,7 +95,7 @@
                             </div>
                             <!-- Order info (editable people count) -->
                             <div class="flex items-center gap-1 mt-0.5">
-                               <span id="orderLabel" class="text-xs text-black">Order #{{ $nextOrderNo }} ·</span>
+                                <span id="orderLabel" class="text-xs text-black">Order #{{ $nextOrderNo }} ·</span>
                                 {{-- <input id="peopleInput" type="number" value="2" min="1" max="99"
                                     oninput="updateTableInfo()"
                                     class="w-7 text-xs text-black-400 bg-transparent border-b border-dashed border-[#000000] focus:border-[#D4AF37] focus:outline-none text-center transition-colors" />
@@ -559,43 +573,44 @@
 
                 if (result.success) {
 
-    const subtotal = items.reduce((s, o) => s + (o.price * o.qty), 0);
-    const total = (result.total !== undefined && !isNaN(Number(result.total)))
-        ? Number(result.total)
-        : subtotal;
+                    const subtotal = items.reduce((s, o) => s + (o.price * o.qty), 0);
+                    const total = (result.total !== undefined && !isNaN(Number(result.total))) ?
+                        Number(result.total) :
+                        subtotal;
 
-    lastOrderData = {
-        noOrder: result.no_order,
-        table: tableNo,
-        payment: paymentMethod,
-        paymentLabel: paymentLabel,
-        items: items,
-        total: total
-    };
+                    lastOrderData = {
+                        noOrder: result.no_order,
+                        table: tableNo,
+                        payment: paymentMethod,
+                        paymentLabel: paymentLabel,
+                        items: items,
+                        total: total,
+                        notes: document.getElementById('orderNotes').value.trim()
+                    };
 
-    // Update label order jadi nomor order yang baru saja dibuat
-    document.getElementById('orderLabel').textContent = 'Order #' + result.no_order + ' ·';
+                    // Update label order jadi nomor order yang baru saja dibuat
+                    document.getElementById('orderLabel').textContent = 'Order #' + result.no_order + ' ·';
 
-    // Isi ringkasan ke modal
-    document.getElementById('modalTable').textContent = '#' + tableNo;
-    document.getElementById('modalPayment').textContent = paymentLabel;
-    document.getElementById('modalTotal').textContent =
-        'Rp ' + total.toLocaleString('id-ID');
+                    // Isi ringkasan ke modal
+                    document.getElementById('modalTable').textContent = '#' + tableNo;
+                    document.getElementById('modalPayment').textContent = paymentLabel;
+                    document.getElementById('modalTotal').textContent =
+                        'Rp ' + total.toLocaleString('id-ID');
 
-    document.getElementById('successModal').classList.remove('hidden');
-    document.getElementById('successModal').classList.add('flex');
+                    document.getElementById('successModal').classList.remove('hidden');
+                    document.getElementById('successModal').classList.add('flex');
 
-    // RESET ORDER
-    Object.keys(order).forEach(k => delete order[k]);
+                    // RESET ORDER
+                    Object.keys(order).forEach(k => delete order[k]);
 
-    renderMenu();
-    renderOrderPanel();
+                    renderMenu();
+                    renderOrderPanel();
 
-    document.getElementById('orderNotes').value = '';
+                    document.getElementById('orderNotes').value = '';
 
-} else {
-    alert(result.message);
-}
+                } else {
+                    alert(result.message);
+                }
 
             } catch (err) {
                 console.error(err);
@@ -614,27 +629,11 @@
                 .classList.remove('flex');
         }
 
-        function printReceipt() {
 
+        function printReceipt() {
             if (!lastOrderData) return;
 
-            let itemsHtml = '';
-            let subtotal = 0;
-
-            lastOrderData.items.forEach(item => {
-                const lineTotal = item.price * item.qty;
-                subtotal += lineTotal;
-                itemsHtml += `
-                    <tr>
-                        <td colspan="2" style="padding-top:6px;font-weight:bold;">${item.name}</td>
-                    </tr>
-                    <tr>
-                        <td>${item.qty} x Rp ${Number(item.price).toLocaleString('id-ID')}</td>
-                        <td style="text-align:right">Rp ${lineTotal.toLocaleString('id-ID')}</td>
-                    </tr>
-                `;
-            });
-
+            const d = lastOrderData;
             const now = new Date();
             const dateStr = now.toLocaleDateString('id-ID', {
                 day: '2-digit',
@@ -646,237 +645,147 @@
                 minute: '2-digit'
             });
 
-            const win = window.open('', '', 'width=350,height=600');
-     
+            const subtotal = d.items.reduce((s, i) => s + i.price * i.qty, 0);
+            const ppn = subtotal * 0.11;
+            const total = subtotal + ppn;
 
-const ppn = subtotal * 0.11;
-const total = subtotal + ppn;
+            const css = `
+        @page { size: 80mm auto; margin: 0; }
+        html, body { width: 80mm; margin: 0; padding: 0; background: white; }
+        body { font-family: Arial, Helvetica, sans-serif; color: #333; font-size: 11px; }
+        .receipt { width: 80mm; padding: 8px; box-sizing: border-box; }
+        .receipt.customer { page-break-after: always; break-after: page; }
+        .header { text-align: center; }
+        .store-name { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+        .store-address, .store-phone { font-size: 11px; line-height: 1.4; }
+        .store-phone { margin-top: 4px; }
+        .kitchen-title { font-size: 16px; font-weight: 800; letter-spacing: 1px; margin-top: 6px; }
+        .divider { border-top: 1px solid #ddd; margin: 10px 0; }
+        .divider.dashed { border-top: 1px dashed #333; }
+        .info-table, .summary-table { width: 100%; border-collapse: collapse; }
+        .info-table td, .summary-table td { padding: 2px 0; font-size: 11px; }
+        .right { text-align: right; }
+        .item-row { margin-bottom: 8px; }
+        .item-header { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: start; }
+        .item-title { font-size: 13px; font-weight: 600; }
+        .item-qty { font-size: 12px; }
+        .item-price { text-align: right; font-size: 12px; font-weight: 600; }
+        .item-detail { margin-top: 2px; margin-left: 12px; font-size: 10px; color: #777; }
+        .grand-total td { font-size: 15px; font-weight: 700; padding-top: 8px; }
+        .footer { text-align: center; font-size: 11px; line-height: 1.6; margin-top: 10px; }
 
-            win.document.write(`
-            <html>
-            <head>
-            <title>Struk</title>
+        /* khusus struk dapur */
+        .k-item { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
+        .k-qty { font-size: 18px; font-weight: 800; min-width: 34px; }
+        .k-name { font-size: 15px; font-weight: 700; line-height: 1.3; }
+        .k-table { font-size: 18px; font-weight: 800; }
+        .k-notes-label { font-size: 11px; font-weight: 700; margin-bottom: 3px; }
+        .k-notes { font-size: 13px; font-weight: 600; line-height: 1.4; }
+    `;
 
-            <style>
-            @page {
-            size: 80mm auto;
-                margin: 0;
-            }
+            const headerHtml = `
+        <div class="header">
+            <div class="store-name">GG Cafe & Carwash</div>
+            <div class="store-address">Nanga Pinoh, Kalimantan Barat</div>
+            <div class="store-phone">+62 812 3456 7890</div>
+        </div>`;
 
-            html,
-            body {
-                width: 80mm;
-                margin: 0;
-                padding: 0;
-                background: white;
-            }
+            // ===== STRUK CUSTOMER (tetap seperti sebelumnya) =====
+            const customerReceipt = `
+        <div class="receipt customer">
+            ${headerHtml}
+            <div class="divider"></div>
 
-            body {
-                font-family: Arial, Helvetica, sans-serif;
-                color: #333;
-                font-size: 11px;
-            }
+            <table class="info-table">
+                <tr><td>${dateStr}</td><td class="right">${timeStr}</td></tr>
+                <tr><td>Receipt Number</td><td class="right">#${d.noOrder}</td></tr>
+                <tr><td>Table</td><td class="right">${d.table}</td></tr>
+                <tr><td>Payment</td><td class="right">${d.paymentLabel}</td></tr>
+            </table>
 
-            .receipt {
-                width: 80mm;
-                padding: 8px;
-                box-sizing: border-box;
-            }
+            <div class="divider"></div>
 
-            .header {
-                text-align: center;
-            }
-
-            .store-name {
-                font-size: 20px;
-                font-weight: 700;
-                margin-bottom: 4px;
-            }
-
-            .store-address {
-                font-size: 11px;
-                line-height: 1.4;
-            }
-
-            .store-phone {
-                font-size: 11px;
-                margin-top: 4px;
-            }
-
-            .divider {
-                border-top: 1px solid #ddd;
-                margin: 10px 0;
-            }
-
-            .info-table,
-            .summary-table {
-                width: 100%;
-                border-collapse: collapse;
-            }
-
-            .info-table td,
-            .summary-table td {
-                padding: 2px 0;
-                font-size: 11px;
-            }
-
-            .right {
-                text-align: right;
-            }
-
-            .item-row {
-                margin-bottom: 8px;
-            }
-
-            .item-header {
-                display: grid;
-                grid-template-columns: 1fr auto auto;
-                gap: 8px;
-                align-items: start;
-            }
-
-            .item-title {
-                font-size: 13px;
-                font-weight: 600;
-            }
-
-            .item-qty {
-                font-size: 12px;
-            }
-
-            .item-price {
-                text-align: right;
-                font-size: 12px;
-                font-weight: 600;
-            }
-
-            .item-detail {
-                margin-top: 2px;
-                margin-left: 12px;
-                font-size: 10px;
-                color: #777;
-            }
-
-            .grand-total td {
-                font-size: 15px;
-                font-weight: 700;
-                padding-top: 8px;
-            }
-
-            .footer {
-                text-align: center;
-                font-size: 11px;
-                line-height: 1.6;
-                margin-top: 10px;
-            }
-            </style>
-            </head>
-
-            <body>
-            <div class="receipt">
-
-                <!-- HEADER -->
-                <div class="header">
-                    <div class="store-name">GG Cafe & Carwash</div>
-                    <div class="store-address">
-                        Nanga Pinoh, Kalimantan Barat
+            ${d.items.map(item => `
+                    <div class="item-row">
+                        <div class="item-header">
+                            <div class="item-title">${item.name}</div>
+                            <div class="item-qty">x${item.qty}</div>
+                            <div class="item-price">Rp ${(item.qty * item.price).toLocaleString('id-ID')}</div>
+                        </div>
+                        <div class="item-detail">@ Rp ${Number(item.price).toLocaleString('id-ID')}</div>
                     </div>
-                    <div class="store-phone">
-                        +62 812 3456 7890
-                    </div>
-                </div>
+                `).join('')}
 
-                <div class="divider"></div>
+            <div class="divider"></div>
 
-                <!-- INFO TRANSAKSI -->
-                <table class="info-table">
-                    <tr>
-                        <td>${dateStr}</td>
-                        <td class="right">${timeStr}</td>
-                    </tr>
-                    <tr>
-                        <td>Receipt Number</td>
-                        <td class="right">#${lastOrderData.noOrder}</td>
-                    </tr>
-                    <tr>
-                        <td>Table</td>
-                        <td class="right">${lastOrderData.table}</td>
-                    </tr>
-                    <tr>
-                        <td>Payment</td>
-                        <td class="right">${lastOrderData.paymentLabel}</td>
-                    </tr>
-                </table>
+            <table class="summary-table">
+                <tr><td>Subtotal</td><td class="right">Rp ${subtotal.toLocaleString('id-ID')}</td></tr>
+                <tr><td>PPN (11%)</td><td class="right">Rp ${ppn.toLocaleString('id-ID')}</td></tr>
+                <tr class="grand-total"><td>Total</td><td class="right">Rp ${total.toLocaleString('id-ID')}</td></tr>
+            </table>
 
-                <div class="divider"></div>
+            <div class="divider"></div>
 
-                <!-- ITEM -->
-                ${lastOrderData.items.map(item => `
-                                        <div class="item-row">
-
-                                            <div class="item-header">
-                                                <div class="item-title">
-                                                    ${item.name}
-                                                </div>
-
-                                                <div class="item-qty">
-                                                    x${item.qty}
-                                                </div>
-
-                                                <div class="item-price">
-                                                    Rp ${(item.qty * item.price).toLocaleString('id-ID')}
-                                                </div>
-                                            </div>
-
-                                            <div class="item-detail">
-                                                @ Rp ${Number(item.price).toLocaleString('id-ID')}
-                                            </div>
-
-                                        </div>
-                                    `).join('')}
-
-                <div class="divider"></div>
-
-                <!-- TOTAL -->
-                <table class="summary-table">
-
-                <tr>
-    <td>Subtotal</td>
-    <td class="right">
-        Rp ${subtotal.toLocaleString('id-ID')}
-    </td>
-</tr>
-
-<tr>
-    <td>PPN (11%)</td>
-    <td class="right">
-        Rp ${ppn.toLocaleString('id-ID')}
-    </td>
-</tr>
-
-<tr class="grand-total">
-    <td>Total</td>
-    <td class="right">
-        Rp ${total.toLocaleString('id-ID')}
-    </td>
-</tr>
-
-                </table>
-
-                <div class="divider"></div>
-
-                <!-- FOOTER -->
-                <div class="footer">
-                    <div>Terima Kasih</div>
-                    <div>Selamat Menikmati</div>
-                </div>
-
+            <div class="footer">
+                <div>Terima Kasih</div>
+                <div>Selamat Menikmati</div>
             </div>
-            </body>
-            </html>
-            `);
-            win.document.close();
+            <div class="tear">------------------------------------------------------------------------------</div>
+        </div>`;
 
+            // ===== STRUK DAPUR (tanpa nominal) =====
+            const kitchenReceipt = `
+        <div class="receipt kitchen">
+            <div class="header">
+                <div class="store-name">GG Cafe & Carwash</div>
+                <div class="kitchen-title">** STRUK DAPUR **</div>
+            </div>
+            <div class="divider"></div>
+
+            <table class="info-table">
+                <tr><td>${dateStr}</td><td class="right">${timeStr}</td></tr>
+                <tr><td>Receipt Number</td><td class="right">#${d.noOrder}</td></tr>
+                <tr><td>Table</td><td class="right k-table">${d.table}</td></tr>
+                <tr><td>Payment</td><td class="right">${d.paymentLabel}</td></tr>
+            </table>
+
+            <div class="divider dashed"></div>
+
+            ${d.items.map(item => `
+                    <div class="k-item">
+                        <div class="k-qty">${item.qty}x</div>
+                        <div class="k-name">${item.name}</div>
+                    </div>
+                `).join('')}
+
+            ${d.notes ? `
+                    <div class="divider dashed"></div>
+                    <div class="k-notes-label">CATATAN:</div>
+                    <div class="k-notes">${d.notes}</div>
+                ` : ''}
+
+            <div class="divider dashed"></div>
+            <div class="footer">
+                <div>Total item: ${d.items.reduce((s, i) => s + i.qty, 0)}</div>
+            </div>
+            
+        </div>`;
+
+            const win = window.open('', '', 'width=350,height=600');
+            win.document.write(`
+        <html>
+        <head>
+            <title>Struk</title>
+            <style>${css}</style>
+        </head>
+        <body>
+            ${customerReceipt}
+            ${kitchenReceipt}
+        </body>
+        </html>
+    `);
+            win.document.close();
+            win.focus();
             win.print();
         }
     </script>

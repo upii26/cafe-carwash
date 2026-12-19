@@ -206,4 +206,99 @@ class DashboardController extends Controller
             'maxTerjual'
         ));
     }
+
+     public function Indexfood()
+    {
+        $today = Carbon::today();
+        $carwashCatId = 4;
+
+        // Order ID yang mengandung item carwash
+        $orderIdsCarwash = OrderItem::where('category_menu_id', $carwashCatId)
+            ->pluck('order_id')
+            ->unique();
+
+        // 1. Pendapatan hari ini
+        $pendapatanHariIni = OrderItem::where('category_menu_id', $carwashCatId)
+            ->whereHas('order', fn ($q) => $q->whereDate('created_at', $today))
+            ->sum('subtotal');
+
+        // 2. Total kendaraan hari ini
+        $totalHariIni = Order::whereIn('id', $orderIdsCarwash)
+            ->whereDate('created_at', $today)
+            ->count();
+
+        // 3. Bar chart 7 hari terakhir
+        $weeklyData = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $date = Carbon::today()->subDays($i);
+            $idsHariItu = OrderItem::where('category_menu_id', $carwashCatId)
+                ->whereHas('order', fn ($q) => $q->whereDate('created_at', $date))
+                ->pluck('order_id')
+                ->unique();
+
+            $weeklyData[] = [
+                'label' => $date->locale('id')->isoFormat('ddd'),
+                'count' => Order::whereIn('id', $idsHariItu)
+                    ->whereDate('created_at', $date)
+                    ->count(),
+            ];
+        }
+
+        // 4. Tipe layanan hari ini
+        $tipeLayanan = OrderItem::where('category_menu_id', $carwashCatId)
+            ->whereHas('order', fn ($q) => $q->whereDate('created_at', $today))
+            ->with('menu:id,name')
+            ->get()
+            ->groupBy('menu_id')
+            ->map(fn ($items) => (object) [
+                'name' => optional($items->first()->menu)->name ?? 'Layanan',
+                'total' => $items->sum('qty'),
+            ])
+            ->values();
+
+        $totalLayanan = $tipeLayanan->sum('total') ?: 1;
+
+        // 5. Transaksi terkini (pakai relasi 'items' sesuai model Order)
+        $antrianTerkini = Order::whereIn('id', $orderIdsCarwash)
+            ->with(['items' => fn ($q) => $q->where('category_menu_id', $carwashCatId)->with('menu:id,name')])
+            ->orderByDesc('created_at')
+            ->limit(5)
+            ->get()
+            ->map(function ($order) {
+                $order->layanan = $order->items
+                    ->pluck('menu.name')
+                    ->filter()
+                    ->implode(', ');
+
+                return $order;
+            });
+
+        // 6. Layanan terlaris hari ini
+        $layananTerlaris = OrderItem::where('category_menu_id', $carwashCatId)
+            ->whereHas('order', fn ($q) => $q->whereDate('created_at', $today))
+            ->with('menu:id,name')
+            ->get()
+            ->groupBy('menu_id')
+            ->map(fn ($items) => (object) [
+                'name' => optional($items->first()->menu)->name ?? 'Layanan',
+                'total_terjual' => $items->sum('qty'),
+            ])
+            ->sortByDesc('total_terjual')
+            ->values();
+
+        $maxTerjual = $layananTerlaris->max('total_terjual') ?: 1;
+
+        return view('dashboard_food', compact(
+            'pendapatanHariIni',
+            'totalHariIni',
+            'weeklyData',
+            'tipeLayanan',
+            'totalLayanan',
+            'antrianTerkini',
+            'layananTerlaris',
+            'maxTerjual'
+        ));
+    }
+
+    
 }

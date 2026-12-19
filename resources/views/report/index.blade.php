@@ -14,7 +14,7 @@
             </div>
 
             <!-- Tabs -->
-            <div class="flex gap-2 mb-4">
+            <div class="flex gap-2 mb-4 flex-wrap">
                 <a href="{{ url('/reports') }}?type=food&from={{ $from }}&to={{ $to }}"
                     data-tab="food"
                     class="report-tab-btn {{ $type === 'food' ? 'tab-active' : 'bg-white text-gray-500' }} px-4 py-2 rounded-xl text-sm font-semibold">
@@ -24,6 +24,11 @@
                     data-tab="carwash"
                     class="report-tab-btn {{ $type === 'carwash' ? 'tab-active' : 'bg-white text-gray-500' }} px-4 py-2 rounded-xl text-sm font-semibold">
                     🚗 Carwash
+                </a>
+                <a href="{{ url('/reports') }}?type=storage&from={{ $from }}&to={{ $to }}"
+                    data-tab="storage"
+                    class="report-tab-btn {{ $type === 'storage' ? 'tab-active' : 'bg-white text-gray-500' }} px-4 py-2 rounded-xl text-sm font-semibold">
+                    📦 Penitipan
                 </a>
             </div>
 
@@ -103,6 +108,20 @@
                 </div>
             </div>
 
+            <!-- Chart: Penitipan -->
+            <div id="chartStorageWrapper"
+                class="bg-white rounded-2xl p-4 mb-4 {{ $type !== 'storage' ? 'hidden' : '' }}">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-sm font-bold text-gray-900">Penjualan Penitipan per Bulan</span>
+                    <span class="flex items-center gap-1.5 text-xs text-gray-500">
+                        <span class="w-2.5 h-2.5 rounded-sm bg-[#378ADD]"></span> Total / bulan
+                    </span>
+                </div>
+                <div style="position: relative; width: 100%; height: 260px;">
+                    <canvas id="chartStorage"></canvas>
+                </div>
+            </div>
+
             <!-- Search -->
             <div class="mb-3 flex justify-end">
                 <div class="relative w-full max-w-xs">
@@ -127,6 +146,9 @@
                             <tr class="bg-gray-50 text-gray-400 text-xs font-semibold">
                                 <th class="text-left px-4 py-3 whitespace-nowrap">Tanggal</th>
                                 <th class="text-left px-4 py-3 whitespace-nowrap">Order</th>
+                                @if ($type === 'storage')
+                                    <th class="text-left px-4 py-3 whitespace-nowrap">Layanan</th>
+                                @endif
                                 <th class="text-center px-4 py-3 whitespace-nowrap">Meja</th>
                                 <th class="text-left px-4 py-3 whitespace-nowrap">Pembayaran</th>
                                 <th class="text-right px-4 py-3 whitespace-nowrap">Total</th>
@@ -148,9 +170,6 @@
                         </div>
                         <div class="flex items-center gap-1" id="paginationBtns"></div>
                     </div>
-                </div>
-                <div id="searchEmptyState" class="text-center text-gray-300 py-10 text-sm hidden">
-                    Order tidak ditemukan 🔍
                 </div>
             </div>
 
@@ -178,8 +197,9 @@
         // ════════════════════════════════════════
         const monthlyFoodData = @json($chartFood);
         const monthlyCarwashData = @json($chartCarwash);
+        const monthlyStorageData = @json($chartStorage);
 
-        let chartFood, chartCarwash;
+        let chartFood, chartCarwash, chartStorage;
 
         let filteredOrders = [...ordersData];
         let currentPage = 1;
@@ -196,6 +216,24 @@
             return 'Rp ' + Number(n).toLocaleString('id-ID');
         }
 
+        // Kolom Layanan hanya tampil di tab Penitipan
+        const showService = @json($type === 'storage');
+        const colCount = showService ? 7 : 6;
+
+        // Kolom Layanan hanya menampilkan item dengan category_id ini
+        const SERVICE_CATEGORY_ID = 4;
+
+        // Isi kolom Layanan = menu.name dari item kategori 4
+        function layananHtml(o) {
+            return (o.items || [])
+                .filter(i => Number(i.category_id) === SERVICE_CATEGORY_ID)
+                .map(i => `<div>${i.name} <span class="text-xs text-gray-400">×${i.qty}</span></div>`)
+                .join('') || '-';
+        }
+
+        // ════════════════════════════════════════
+        // SEARCH & PAGINATION
+        // ════════════════════════════════════════
         function filterTable() {
             const keyword = document.getElementById('searchOrder').value.trim().toLowerCase();
             filteredOrders = ordersData.filter(o =>
@@ -220,7 +258,7 @@
             tbody.innerHTML = '';
 
             if (slice.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-10 text-gray-300">
+                tbody.innerHTML = `<tr><td colspan="${colCount}" class="text-center py-10 text-gray-300">
             ${ordersData.length === 0 ? 'Tidak ada transaksi 📭' : 'Order tidak ditemukan 🔍'}
         </td></tr>`;
             } else {
@@ -234,6 +272,7 @@
                     <span class="text-xs text-gray-400">${o.time || ''}</span>
                 </td>
                 <td class="px-4 py-3 font-semibold text-gray-800">${o.order_code}</td>
+                ${showService ? `<td class="px-4 py-3 text-gray-700">${layananHtml(o)}</td>` : ''}
                 <td class="px-4 py-3 text-center text-gray-700">${o.table}</td>
                 <td class="px-4 py-3 text-gray-700">${o.payment}</td>
                 <td class="px-4 py-3 text-right font-bold text-[#D4AF37]">${formatRp(o.total)}</td>
@@ -277,24 +316,6 @@
             container.appendChild(mkBtn('&#8250;', currentPage + 1, currentPage === totalPages, false));
         }
 
-        function filterTable() {
-            const keyword = document.getElementById('searchOrder').value.trim().toLowerCase();
-            const rows = document.querySelectorAll('#reportTableBody .order-row');
-            let visibleCount = 0;
-
-            rows.forEach(row => {
-                const noOrder = row.dataset.order || '';
-                const match = noOrder.includes(keyword);
-                row.style.display = match ? '' : 'none';
-                if (match) visibleCount++;
-            });
-
-            const searchEmptyState = document.getElementById('searchEmptyState');
-            if (rows.length > 0) {
-                searchEmptyState.classList.toggle('hidden', visibleCount > 0 || keyword === '');
-            }
-        }
-
         // ════════════════════════════════════════
         // CHARTS
         // ════════════════════════════════════════
@@ -321,6 +342,20 @@
                         label: 'Carwash',
                         data: monthlyCarwashData.map(d => d.total),
                         backgroundColor: '#D85A30',
+                        borderRadius: 4
+                    }]
+                },
+                options: chartOptions()
+            });
+
+            chartStorage = new Chart(document.getElementById('chartStorage'), {
+                type: 'bar',
+                data: {
+                    labels: monthlyStorageData.map(d => d.month),
+                    datasets: [{
+                        label: 'Penitipan',
+                        data: monthlyStorageData.map(d => d.total),
+                        backgroundColor: '#378ADD',
                         borderRadius: 4
                     }]
                 },
@@ -356,8 +391,6 @@
                 }
             };
         }
-
-
 
         // ════════════════════════════════════════
         // PRINT STRUK
@@ -419,7 +452,7 @@
                 <body>
                     <div class="center">
                         <h2>GG CAFE & CARWASH</h2>
-                        <div class="sub">Jl. Contoh Alamat No. 123</div>
+                        <div class="sub">Nanga Pinoh, Kalimantan Barat</div>
                         <div class="sub">${dateStr} • ${timeStr}</div>
                     </div>
 
@@ -470,8 +503,6 @@
             win.document.close();
             win.print();
         }
-
-
 
         // ════════════════════════════════════════
         // INIT

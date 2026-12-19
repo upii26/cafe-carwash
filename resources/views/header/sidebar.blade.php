@@ -67,9 +67,7 @@ flex flex-col py-5 px-3 shadow-sm z-50 transition-all">
                 </button>
 
                 <!-- Submenu -->
-                <div 
-                    x-show="open" x-transition:enter="transition ease-out duration-200"
-                    {{-- x-transition:enter-start="opacity-0 -translate-y-1"
+                <div x-show="open" x-transition:enter="transition ease-out duration-200" {{-- x-transition:enter-start="opacity-0 -translate-y-1"
                     x-transition:enter-end="opacity-100 translate-y-0"
                     x-transition:leave="transition ease-in duration-150"
                     x-transition:leave-start="opacity-100 translate-y-0"
@@ -121,6 +119,33 @@ flex flex-col py-5 px-3 shadow-sm z-50 transition-all">
                             <path d="M9 9l1.5-2h3l1.5 2" />
                         </svg>
                         <span>Carwash</span>
+                    </a>
+
+                    <!-- food storage -->
+                    <a href="{{ url('dashboard-food') }}"
+                        class="sidebar-item flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-medium
+                    {{ request()->is('dashboard-food')
+                        ? 'bg-gradient-to-r from-[#8B6B1F] to-[#D4AF37] text-white shadow-md'
+                        : 'text-white/80 hover:bg-gradient-to-r hover:from-[#8B6B1F] hover:to-[#D4AF37] hover:text-white' }}">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"
+                            stroke-linecap="round" stroke-linejoin="round">
+                            <path
+                                d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
+                        </svg>
+
+                        <!-- Car body -->
+                        <path d="M3 14l2-5c.6-1.5 2-2 3.5-2h6c1.5 0 2.9.5 3.5 2l2 5" />
+                        <path d="M2.5 14h19l-.5 4H3z" />
+
+                        <!-- Wheels -->
+                        <circle cx="7" cy="18" r="2" />
+                        <circle cx="17" cy="18" r="2" />
+
+                        <!-- Windows -->
+                        <path d="M8 9h8" />
+                        <path d="M9 9l1.5-2h3l1.5 2" />
+                        </svg>
+                        <span>Food Storage</span>
                     </a>
                 </div>
             </div>

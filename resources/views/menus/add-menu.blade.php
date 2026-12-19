@@ -1015,6 +1015,8 @@
                                                 $icon = '🍵';
                                             } elseif (strtolower($item->name_category) == 'carwash') {
                                                 $icon = '🚗';
+                                            } elseif (strtolower($item->name_category) == 'penitipan') {
+                                                $icon = '📦';
                                             }
                                         @endphp
 
@@ -1125,19 +1127,22 @@
         var CE = {
             makanan: '🍲',
             minuman: '🍵',
-            carwash: '🚗'
+            carwash: '🚗',
+            penitipan: '📦'
         };
 
         var CB = {
             makanan: '#fff8f0',
             minuman: '#f0f8ff',
-            carwash: '#f5fff0'
+            carwash: '#f5fff0',
+            penitipan: '#f0fff0'
         };
 
         var CL = {
             makanan: 'Makanan',
             minuman: 'Minuman',
-            carwash: 'Carwash'
+            carwash: 'Carwash',
+            penitipan: 'Penitipan'
         };
 
         // ── FIX 1: selectCat menerima value langsung (bukan dari event.target.closest('.pill'))
