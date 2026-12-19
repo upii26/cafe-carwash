@@ -2,16 +2,29 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Order;
 use App\Models\OrderItem;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 
 class ReportController extends Controller
 {
+    /**
+     * Peta tab -> nama kategori di tabel category_menu.
+     * Mau tambah tab baru? Cukup tambah satu baris di sini.
+     */
+    private const CATEGORY_MAP = [
+        'food'    => ['Makanan', 'Minuman'],
+        'carwash' => ['Carwash'],
+        'storage' => ['Penitipan'],
+    ];
+
     public function index(Request $request)
     {
-        $type = $request->type ?? 'food';
+        // Jika type tidak dikenal, kembali ke 'food'
+        $type = array_key_exists($request->type, self::CATEGORY_MAP)
+            ? $request->type
+            : 'food';
 
         $from = $request->from;
         $to   = $request->to;
@@ -40,12 +53,9 @@ class ReportController extends Controller
             }
         }
 
+        // Filter kategori sesuai tab aktif
         $query->whereHas('items.category', function ($q) use ($type) {
-            if ($type == 'food') {
-                $q->whereIn('name_category', ['Makanan', 'Minuman']);
-            } elseif ($type == 'carwash') {
-                $q->where('name_category', 'Carwash');
-            }
+            $q->whereIn('name_category', self::CATEGORY_MAP[$type]);
         });
 
         $orders = $query->latest()->get();
@@ -68,9 +78,10 @@ class ReportController extends Controller
                 'category_type' => $type,
                 'items' => $order->items->map(function ($item) {
                     return [
-                        'name'  => $item->menu->name ?? '-',
-                        'qty'   => $item->qty,
-                        'price' => (float) $item->price,
+                        'name'        => $item->menu->name ?? '-',
+                        'qty'         => $item->qty,
+                        'price'       => (float) $item->price,
+                        'category_id' => $item->category_menu_id,
                     ];
                 })->values(),
             ];
@@ -84,14 +95,16 @@ class ReportController extends Controller
         $chartFrom = $hasFilter ? $from : null;
         $chartTo   = $hasFilter ? $to : null;
 
-        $chartFood    = $this->getMonthlyChartData(['Makanan', 'Minuman'], $chartFrom, $chartTo);
-        $chartCarwash = $this->getMonthlyChartData(['Carwash'], $chartFrom, $chartTo);
+        $chartFood    = $this->getMonthlyChartData(self::CATEGORY_MAP['food'], $chartFrom, $chartTo);
+        $chartCarwash = $this->getMonthlyChartData(self::CATEGORY_MAP['carwash'], $chartFrom, $chartTo);
+        $chartStorage = $this->getMonthlyChartData(self::CATEGORY_MAP['storage'], $chartFrom, $chartTo);
 
         return view('report.index', [
             'orders'           => $orders,
             'ordersJs'         => $ordersJs,
             'chartFood'        => $chartFood,
             'chartCarwash'     => $chartCarwash,
+            'chartStorage'     => $chartStorage,
             'totalTransaction' => $totalTransaction,
             'totalSales'       => $totalSales,
             'type'             => $type,

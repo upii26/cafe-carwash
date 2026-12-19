@@ -22,6 +22,7 @@ Route::middleware(['auth', 'role:owner'])->group(function () {
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index']);
     Route::get('/dashboard-carwash', [DashboardController::class, 'indexcarwash']);
+    Route::get('/dashboard-food', [DashboardController::class, 'Indexfood']);
 
     // User
     Route::get('/users', [UsersController::class, 'index']);

@@ -136,7 +136,7 @@
                         rounded-xl px-3 py-1.5 text-xs font-medium text-[#000]
                         shadow-[0_8px_30px_rgba(212,175,55,0.15)]">
                         <span class="w-2 h-2 rounded-full bg-green-400 pulse-dot"></span>
-                        Carwash Buka
+                        Carwash Open
                     </div>
                     <button onclick="window.location.reload()" title="Refresh"
                         class="w-9 h-9 bg-[#D4AF37]/15 backdrop-blur-xl border border-[#D4AF37]/30

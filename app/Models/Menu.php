@@ -15,7 +15,7 @@ class Menu extends Model
         'sold',
         'photo',
         'deskripsi',
-        'status',
+        // 'status',
     ];
 
     public function category()

@@ -39,7 +39,7 @@
                 <div class="flex items-center gap-2">
                     <div class="hidden sm:flex items-center gap-1.5 bg-[#D4AF37]/15 backdrop-blur-xl border border-[#D4AF37]/30 rounded-xl px-3 py-1.5 text-xs font-medium text-[#000] shadow-[0_8px_30px_rgba(212,175,55,0.15)]">
                         <span class="w-2 h-2 rounded-full bg-green-400 pulse-dot"></span>
-                        Restoran Buka
+                        Restoran Open
                     </div>
                     <button onclick="window.location.reload()"
                         class="w-9 h-9 bg-[#D4AF37]/15 backdrop-blur-xl border border-[#D4AF37]/30 rounded-xl flex items-center justify-center text-[#000] hover:bg-[#000]/25 transition-all duration-200 shadow-[0_8px_30px_rgba(212,175,55,0.15)]">
