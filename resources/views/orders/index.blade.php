@@ -727,6 +727,8 @@
             <div class="divider"></div>
 
             <div class="footer">
+                <div>WiFi: GGCafe&amp;Carwash</div>
+                <div>Password: 123456</div>
                 <div>Terima Kasih</div>
                 <div>Selamat Menikmati</div>
             </div>

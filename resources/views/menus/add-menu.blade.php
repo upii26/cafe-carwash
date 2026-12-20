@@ -1103,9 +1103,6 @@
                             <div class="complete-item" id="ci-cat">
                                 <span class="ci-dot"></span> Kategori
                             </div>
-                            <div class="complete-item" id="ci-desc">
-                                <span class="ci-dot"></span> Deskripsi
-                            </div>
                         </div>
                     </div>
 
@@ -1247,7 +1244,6 @@
                 name: !!name,
                 price: !!price && Number(price) > 0,
                 cat: !!selCat,
-                desc: !!desc
             };
             var keys = Object.keys(checks);
             var filled = keys.filter(function(k) {

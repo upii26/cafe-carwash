@@ -43,7 +43,7 @@ class MenuController extends Controller
         $data = $request->validate([
             "photo" => "nullable|image",
             "name" => "required",
-            "deskripsi" => "required",
+            "deskripsi" => "nullable",
             "category_id" => "required",
             "price" => "required|numeric",
         ]);
@@ -60,7 +60,6 @@ class MenuController extends Controller
         }
 
         $data["terjual"] = 0;
-        $data["status"] = "aktif";
 
         Menu::create($data);
 

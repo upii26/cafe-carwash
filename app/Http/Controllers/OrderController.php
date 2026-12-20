@@ -105,7 +105,7 @@ class OrderController extends Controller
                 $menu = Menu::find($item['id']);
 
                 if ($menu) {
-                    $menu->increment('sold', $item['qty']);
+                    $menu->increment('terjual', $item['qty']);
                 }
             }
 
