@@ -19,6 +19,9 @@ class ReportController extends Controller
         'storage' => ['Penitipan'],
     ];
 
+    // ID kategori Penitipan (dipakai untuk menghitung total item)
+    private const STORAGE_CATEGORY_ID = 4;
+
     public function index(Request $request)
     {
         // Jika type tidak dikenal, kembali ke 'food'
@@ -62,7 +65,12 @@ class ReportController extends Controller
 
         // SUMMARY
         $totalTransaction = $orders->count();
-        $totalSales = $orders->sum('total');
+        // Tab Penitipan: jumlah item (qty). Tab lain: nominal rupiah.
+        $totalSales = $type === 'storage'
+            ? $orders->sum(fn ($o) => $o->items
+                ->where('category_menu_id', self::STORAGE_CATEGORY_ID)
+                ->sum('qty'))
+            : $orders->sum('total');
 
         // TRANSFORM ORDERS UNTUK PRINT STRUK DI FE
         $ordersJs = $orders->map(function ($order) use ($type) {
@@ -75,6 +83,9 @@ class ReportController extends Controller
                 'date'          => $order->created_at->format('Y-m-d'),
                 'time'          => $order->created_at->format('H:i'),
                 'total'         => (float) $order->total,
+                'total_item'    => (int) $order->items
+                    ->where('category_menu_id', self::STORAGE_CATEGORY_ID)
+                    ->sum('qty'),
                 'category_type' => $type,
                 'items' => $order->items->map(function ($item) {
                     return [

@@ -74,10 +74,17 @@
                     </div>
                 </div>
                 <div class="bg-white rounded-2xl p-4 sm:col-span-2">
-                    <div class="text-xs text-gray-400 font-medium mb-1">Total Penjualan</div>
-                    <div class="text-xl font-bold text-[#D4AF37]">
-                        Rp {{ number_format($totalSales, 0, ',', '.') }}
-                    </div>
+                    @if ($type === 'storage')
+                        <div class="text-xs text-gray-400 font-medium mb-1">Total Item</div>
+                        <div class="text-xl font-bold text-[#D4AF37]">
+                            {{ number_format($totalSales, 0, ',', '.') }} item
+                        </div>
+                    @else
+                        <div class="text-xs text-gray-400 font-medium mb-1">Total Penjualan</div>
+                        <div class="text-xl font-bold text-[#D4AF37]">
+                            Rp {{ number_format($totalSales, 0, ',', '.') }}
+                        </div>
+                    @endif
                 </div>
             </div>
 
@@ -132,7 +139,7 @@
                             d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
                     </svg>
 
-                    <input type="text" id="searchOrder" placeholder="Cari no order..." oninput="filterTable()"
+                    <input type="text" id="searchOrder" placeholder="Cari Menu..." oninput="filterTable()"
                         class="w-full text-sm border border-gray-200 rounded-xl pl-9 pr-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/30 focus:border-[#D4AF37] transition-all">
 
                 </div>
@@ -147,11 +154,13 @@
                                 <th class="text-left px-4 py-3 whitespace-nowrap">Tanggal</th>
                                 <th class="text-left px-4 py-3 whitespace-nowrap">Order</th>
                                 @if ($type === 'storage')
-                                    <th class="text-left px-4 py-3 whitespace-nowrap">Layanan</th>
+                                    <th class="text-left px-4 py-3 whitespace-nowrap">Menu</th>
                                 @endif
                                 <th class="text-center px-4 py-3 whitespace-nowrap">Meja</th>
                                 <th class="text-left px-4 py-3 whitespace-nowrap">Pembayaran</th>
-                                <th class="text-right px-4 py-3 whitespace-nowrap">Total</th>
+                                <th class="text-right px-4 py-3 whitespace-nowrap">
+                                    {{ $type === 'storage' ? 'Total Item' : 'Total' }}
+                                </th>
                                 <th class="text-center px-4 py-3 whitespace-nowrap">Aksi</th>
                             </tr>
                         </thead>
@@ -275,7 +284,9 @@
                 ${showService ? `<td class="px-4 py-3 text-gray-700">${layananHtml(o)}</td>` : ''}
                 <td class="px-4 py-3 text-center text-gray-700">${o.table}</td>
                 <td class="px-4 py-3 text-gray-700">${o.payment}</td>
-                <td class="px-4 py-3 text-right font-bold text-[#D4AF37]">${formatRp(o.total)}</td>
+                <td class="px-4 py-3 text-right font-bold text-[#D4AF37]">
+                    ${showService ? (o.total_item + ' item') : formatRp(o.total)}
+                </td>
                 <td class="px-4 py-3 text-center">
                     <button onclick="printReceipt(${o.id})"
                         class="px-3 py-1.5 bg-gray-50 hover:bg-gray-100 rounded-lg text-xs font-semibold text-gray-700">

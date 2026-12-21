@@ -298,14 +298,13 @@
                 </div>
             </div>
 
-            {{-- ROW 3: Tabel Antrian + Layanan Terlaris --}}
+            {{-- ROW 3: Tabel Transaksi Carwash (data tabel + pagination) --}}
             <div class="grid grid-cols-1 gap-6">
 
-                {{-- Tabel Antrian --}}
                 <div class="bg-[#D4AF37]/15 rounded-2xl overflow-hidden fade-up delay-5">
                     <div class="flex items-center justify-between px-4 md:px-5 pt-4 pb-3 border-b border-black/20">
                         <h3 class="font-bold text-black-900 text-sm">Transaksi Carwash Terkini</h3>
-                        <span class="text-[10px] text-black-400">5 terbaru</span>
+                        <span class="text-[10px] text-black-400">Terbaru di atas</span>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-xs">
@@ -319,32 +318,23 @@
                                     <th class="text-left px-3 py-2.5 text-black-400 font-semibold">Bayar</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                @forelse($antrianTerkini as $row)
-                                    <tr class="order-row border-t border-black-50">
-                                        <td class="px-4 py-3 font-semibold text-black-800">{{ $row->no_order }}</td>
-                                        <td
-                                            class="px-3 py-3 text-black-500 hidden sm:table-cell truncate max-w-[120px]">
-                                            {{ $row->layanan }}</td>
-                                        <td class="px-3 py-3 font-bold text-black-800">Rp
-                                            {{ number_format($row->total, 0, ',', '.') }}</td>
-                                        <td class="px-3 py-3">
-                                            <span
-                                                class="px-2 py-0.5 rounded-md font-semibold text-[10px]
-                                                {{ $row->payment_method === 'Cash' ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-blue-50 text-blue-600' }}">
-                                                {{ $row->payment_method ?? '-' }}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="5" class="px-4 py-8 text-center text-black-400 text-xs">
-                                            Belum ada transaksi carwash
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
+                            <tbody id="carwashBody"></tbody>
                         </table>
+                    </div>
+
+                    {{-- Footer: per page + pagination --}}
+                    <div class="flex items-center justify-between px-4 py-3 border-t border-black/10 flex-wrap gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="text-[10px] text-black-400">Tampilkan</span>
+                            <select id="carwashPerPage" onchange="changeCarwashPerPage()"
+                                class="text-xs border border-gray-200 rounded-lg px-2 py-1 bg-white text-gray-600 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/30 focus:border-[#D4AF37] transition-colors">
+                                <option value="5">5</option>
+                                <option value="10">10</option>
+                                <option value="30">30</option>
+                            </select>
+                            <span class="text-[10px] text-black-400" id="carwashInfo"></span>
+                        </div>
+                        <div class="flex items-center gap-1" id="carwashPagination"></div>
                     </div>
                 </div>
 
@@ -445,6 +435,112 @@
                 ).join('');
             }
         })();
+    </script>
+
+    <script>
+        // ════════════════════════════════════════
+        // DATA TABEL: TRANSAKSI CARWASH TERKINI
+        // ════════════════════════════════════════
+        const carwashData = @json($riwayatCarwash);
+        let carwashPage = 1;
+        let carwashPerPage = 5;
+
+        function escapeHtml(str) {
+            return String(str ?? '').replace(/[&<>"']/g, c => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            } [c]));
+        }
+
+        function changeCarwashPerPage() {
+            carwashPerPage = parseInt(document.getElementById('carwashPerPage').value);
+            carwashPage = 1;
+            renderCarwash();
+        }
+
+        function renderCarwash() {
+            const tbody = document.getElementById('carwashBody');
+            const total = carwashData.length;
+            const start = (carwashPage - 1) * carwashPerPage;
+            const slice = carwashData.slice(start, start + carwashPerPage);
+
+            tbody.innerHTML = '';
+
+            if (slice.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-black-400 text-xs">
+                    Belum ada transaksi carwash
+                </td></tr>`;
+            } else {
+                slice.forEach(o => {
+                    const isCash = (o.payment || '').toLowerCase() === 'cash';
+                    const tr = document.createElement('tr');
+                    tr.className = 'order-row border-t border-black-50';
+                    tr.innerHTML = `
+                        <td class="px-4 py-3 font-semibold text-black-800">${escapeHtml(o.no_order)}</td>
+                        <td class="px-3 py-3 text-black-500 hidden sm:table-cell truncate max-w-[120px]"
+                            title="${escapeHtml(o.layanan)}">${escapeHtml(o.layanan)}</td>
+                        <td class="px-3 py-3 font-bold text-black-800 whitespace-nowrap">Rp ${Number(o.total).toLocaleString('id-ID')}</td>
+                        <td class="px-3 py-3">
+                            <span class="px-2 py-0.5 rounded-md font-semibold text-[10px]
+                                ${isCash ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-blue-50 text-blue-600'}">
+                                ${escapeHtml(o.payment || '-')}
+                            </span>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+            document.getElementById('carwashInfo').textContent =
+                total === 0 ? '' : `Menampilkan ${start + 1}–${Math.min(start + carwashPerPage, total)} dari ${total} data`;
+
+            renderCarwashPagination(total);
+        }
+
+        function renderCarwashPagination(total) {
+            const container = document.getElementById('carwashPagination');
+            container.innerHTML = '';
+            const totalPages = Math.ceil(total / carwashPerPage);
+            if (totalPages <= 1) return;
+
+            const mkBtn = (label, page, disabled, active) => {
+                const b = document.createElement('button');
+                b.innerHTML = label;
+                b.disabled = disabled;
+                b.className =
+                    `px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors
+                    ${active ? 'bg-[#D4AF37] text-white border-[#D4AF37]' : ''}
+                    ${disabled ? 'text-black-300 border-black/10 cursor-default' : ''}
+                    ${!active && !disabled ? 'bg-white text-black-500 border-gray-200 hover:border-[#D4AF37] hover:text-[#D4AF37]' : ''}`;
+                if (!disabled && !active) b.onclick = () => {
+                    carwashPage = page;
+                    renderCarwash();
+                };
+                return b;
+            };
+
+            // Maksimal 5 nomor halaman di sekitar halaman aktif
+            let first = Math.max(1, carwashPage - 2);
+            let last = Math.min(totalPages, first + 4);
+            first = Math.max(1, last - 4);
+
+            container.appendChild(mkBtn('&#8249;', carwashPage - 1, carwashPage === 1, false));
+            if (first > 1) {
+                container.appendChild(mkBtn(1, 1, false, false));
+                if (first > 2) container.appendChild(mkBtn('…', 1, true, false));
+            }
+            for (let p = first; p <= last; p++) container.appendChild(mkBtn(p, p, false, p === carwashPage));
+            if (last < totalPages) {
+                if (last < totalPages - 1) container.appendChild(mkBtn('…', 1, true, false));
+                container.appendChild(mkBtn(totalPages, totalPages, false, false));
+            }
+            container.appendChild(mkBtn('&#8250;', carwashPage + 1, carwashPage === totalPages, false));
+        }
+
+        renderCarwash();
     </script>
 
     @include('footer.footer')

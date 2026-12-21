@@ -189,7 +189,7 @@
 
             </div>
 
-            {{-- ── ROW 3: Recent Orders ── --}}
+            {{-- ── ROW 3: Pesanan Terkini (data tabel + pagination) ── --}}
             <div class="bg-[#D4AF37]/15 rounded-2xl overflow-hidden fade-up delay-5">
                 <div class="flex items-center justify-between px-4 md:px-5 pt-4 pb-3 border-b border-black/20">
                     <h3 class="font-bold text-black-900 text-sm">Pesanan Terkini</h3>
@@ -209,37 +209,23 @@
                                 <th class="text-left px-3 py-2.5 text-black-400 font-semibold">Waktu</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            @forelse($recentOrders as $order)
-                                <tr class="order-row border-t border-black-50">
-                                    <td class="px-4 md:px-5 py-3 font-semibold text-black-800">
-                                        #{{ $order['no_order'] }}
-                                    </td>
-                                    <td class="px-3 py-3 text-black-500">
-                                        {{ $order['no_table'] }}
-                                    </td>
-                                    <td class="px-3 py-3 text-black-500 hidden sm:table-cell">
-                                        {{ $order['item_count'] }} item
-                                    </td>
-                                    <td class="px-3 py-3 font-bold text-[#00000]">
-                                        Rp {{ number_format($order['total'], 0, ',', '.') }}
-                                    </td>
-                                    <td class="px-3 py-3 text-black-500">
-                                        {{ $order['payment_method'] }}
-                                    </td>
-                                    <td class="px-3 py-3 text-black-400">
-                                        {{ $order['created_at'] }}
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="6" class="text-center py-10 text-black-300 text-sm">
-                                        Belum ada pesanan hari ini 🍽️
-                                    </td>
-                                </tr>
-                            @endforelse
-                        </tbody>
+                        <tbody id="recentBody"></tbody>
                     </table>
+                </div>
+
+                {{-- Footer: per page + pagination --}}
+                <div class="flex items-center justify-between px-4 md:px-5 py-3 border-t border-black/10 flex-wrap gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] text-black-400">Tampilkan</span>
+                        <select id="recentPerPage" onchange="changeRecentPerPage()"
+                            class="text-xs border border-gray-200 rounded-lg px-2 py-1 bg-white text-gray-600 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/30 focus:border-[#D4AF37] transition-colors">
+                            <option value="5">5</option>
+                            <option value="10">10</option>
+                            <option value="30">30</option>
+                        </select>
+                        <span class="text-[10px] text-black-400" id="recentInfo"></span>
+                    </div>
+                    <div class="flex items-center gap-1" id="recentPagination"></div>
                 </div>
             </div>
     </div>
@@ -289,6 +275,115 @@
             `<div class="flex-1 text-center text-[9px] font-medium ${d.date === todayStr ? 'text-[#000] font-bold' : 'text-black-400'}">${d.label}</div>`
         ).join('');
     }
+</script>
+
+<script>
+    // ════════════════════════════════════════
+    // DATA TABEL: PESANAN TERKINI
+    // ════════════════════════════════════════
+    const recentData = @json($recentOrders);
+    let recentPage = 1;
+    let recentPerPage = 5;
+
+    function escapeHtml(str) {
+        return String(str ?? '').replace(/[&<>"']/g, c => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        } [c]));
+    }
+
+    function formatRecentDate(dateStr) {
+        const [y, m, d] = dateStr.split('-');
+        return `${d} ${months[Number(m) - 1]} ${y}`;
+    }
+
+    function changeRecentPerPage() {
+        recentPerPage = parseInt(document.getElementById('recentPerPage').value);
+        recentPage = 1;
+        renderRecent();
+    }
+
+    function renderRecent() {
+        const tbody = document.getElementById('recentBody');
+        const total = recentData.length;
+        const start = (recentPage - 1) * recentPerPage;
+        const slice = recentData.slice(start, start + recentPerPage);
+
+        tbody.innerHTML = '';
+
+        if (slice.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="text-center py-10 text-black-300 text-sm">
+                Belum ada pesanan 🍽️
+            </td></tr>`;
+        } else {
+            slice.forEach(o => {
+                const tr = document.createElement('tr');
+                tr.className = 'order-row border-t border-black-50';
+                tr.innerHTML = `
+                    <td class="px-4 md:px-5 py-3 font-semibold text-black-800">#${escapeHtml(o.no_order)}</td>
+                    <td class="px-3 py-3 text-black-500">${escapeHtml(o.no_table)}</td>
+                    <td class="px-3 py-3 text-black-500 hidden sm:table-cell">${o.item_count} item</td>
+                    <td class="px-3 py-3 font-bold text-black-800 whitespace-nowrap">Rp ${Number(o.total).toLocaleString('id-ID')}</td>
+                    <td class="px-3 py-3 text-black-500">${escapeHtml(o.payment_method)}</td>
+                    <td class="px-3 py-3 text-black-400 whitespace-nowrap">
+                        ${formatRecentDate(o.date)}
+                        <br><span class="text-[10px]">${escapeHtml(o.time)}</span>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        document.getElementById('recentInfo').textContent =
+            total === 0 ? '' : `Menampilkan ${start + 1}–${Math.min(start + recentPerPage, total)} dari ${total} data`;
+
+        renderRecentPagination(total);
+    }
+
+    function renderRecentPagination(total) {
+        const container = document.getElementById('recentPagination');
+        container.innerHTML = '';
+        const totalPages = Math.ceil(total / recentPerPage);
+        if (totalPages <= 1) return;
+
+        const mkBtn = (label, page, disabled, active) => {
+            const b = document.createElement('button');
+            b.innerHTML = label;
+            b.disabled = disabled;
+            b.className =
+                `px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors
+                ${active ? 'bg-[#D4AF37] text-white border-[#D4AF37]' : ''}
+                ${disabled ? 'text-black-300 border-black/10 cursor-default' : ''}
+                ${!active && !disabled ? 'bg-white text-black-500 border-gray-200 hover:border-[#D4AF37] hover:text-[#D4AF37]' : ''}`;
+            if (!disabled && !active) b.onclick = () => {
+                recentPage = page;
+                renderRecent();
+            };
+            return b;
+        };
+
+        // Maksimal 5 nomor halaman di sekitar halaman aktif
+        let first = Math.max(1, recentPage - 2);
+        let last = Math.min(totalPages, first + 4);
+        first = Math.max(1, last - 4);
+
+        container.appendChild(mkBtn('&#8249;', recentPage - 1, recentPage === 1, false));
+        if (first > 1) {
+            container.appendChild(mkBtn(1, 1, false, false));
+            if (first > 2) container.appendChild(mkBtn('…', 1, true, false));
+        }
+        for (let p = first; p <= last; p++) container.appendChild(mkBtn(p, p, false, p === recentPage));
+        if (last < totalPages) {
+            if (last < totalPages - 1) container.appendChild(mkBtn('…', 1, true, false));
+            container.appendChild(mkBtn(totalPages, totalPages, false, false));
+        }
+        container.appendChild(mkBtn('&#8250;', recentPage + 1, recentPage === totalPages, false));
+    }
+
+    renderRecent();
 </script>
 
 @include('footer.footer')

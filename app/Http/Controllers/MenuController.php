@@ -18,7 +18,7 @@ class MenuController extends Controller
             'photo'    => $item->photo,
             'category' => $item->category->name_category ?? '-',
             'price'    => (int) $item->price,
-            'terjual' => (int) $item->terjual,
+            'terjual' => (int) $item->sold,
 
         ];
     });
@@ -43,7 +43,7 @@ class MenuController extends Controller
         $data = $request->validate([
             "photo" => "nullable|image",
             "name" => "required",
-            "deskripsi" => "required",
+            "deskripsi" => "nullable",
             "category_id" => "required",
             "price" => "required|numeric",
         ]);

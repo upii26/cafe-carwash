@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Models\Order;
 use App\Models\Menu;
+use App\Models\Order;
 use App\Models\OrderItem;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class OrderController extends Controller
@@ -39,7 +39,7 @@ class OrderController extends Controller
 
         $nextNumber = $lastNumber + 1;
 
-        return $today . '-' . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
+        return $today.'-'.str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
     }
 
     public function store(Request $request)
@@ -49,9 +49,9 @@ class OrderController extends Controller
         try {
 
             $request->validate([
-                'no_table'       => 'required',
+                'no_table' => 'required',
                 'payment_method' => 'required',
-                'menus'          => 'required|array|min:1',
+                'menus' => 'required|array|min:1',
             ]);
 
             // ============================
@@ -82,9 +82,9 @@ class OrderController extends Controller
             // SIMPAN ORDER
             // ============================
             $order = Order::create([
-                'no_order'       => $noOrder,
-                'no_table'       => $request->no_table,
-                'total'          => $total,
+                'no_order' => $noOrder,
+                'no_table' => $request->no_table,
+                'total' => $total,
                 'payment_method' => $request->payment_method,
             ]);
 
@@ -94,30 +94,26 @@ class OrderController extends Controller
             foreach ($request->menus as $item) {
 
                 OrderItem::create([
-                    'order_id'         => $order->id,
-                    'menu_id'          => $item['id'],
+                    'order_id' => $order->id,
+                    'menu_id' => $item['id'],
                     'category_menu_id' => $item['category_id'],
-                    'qty'              => $item['qty'],
-                    'price'            => $item['price'],
-                    'subtotal'         => $item['price'] * $item['qty'],
+                    'qty' => $item['qty'],
+                    'price' => $item['price'],
+                    'subtotal' => $item['price'] * $item['qty'],
                 ]);
 
-                $menu = Menu::find($item['id']);
-
-                if ($menu) {
-                    $menu->increment('sold', $item['qty']);
-                }
-            }
+                Menu::where('id', $item['id'])
+                    ->update(['sold' => DB::raw('COALESCE(sold, 0) + '.(int) $item['qty'])]);}
 
             DB::commit();
 
             return response()->json([
-                'success'  => true,
-                'message'  => 'Order berhasil dibuat',
+                'success' => true,
+                'message' => 'Order berhasil dibuat',
                 'no_order' => $noOrder,
                 'subtotal' => $subtotal,
-                'ppn'      => $ppn,
-                'total'    => $total,
+                'ppn' => $ppn,
+                'total' => $total,
             ]);
 
         } catch (\Exception $e) {
@@ -152,6 +148,6 @@ class OrderController extends Controller
 
         $nextNumber = $lastNumber + 1;
 
-        return $today . '-' . str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
+        return $today.'-'.str_pad($nextNumber, 4, '0', STR_PAD_LEFT);
     }
 }

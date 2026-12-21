@@ -122,11 +122,6 @@
                 // Target harian (ubah sesuai kebutuhan)
                 $targetPendapatan = 3000000;
                 $targetPenitipan = 40;
-
-                $totalPenitipan = $tipeLayanan->sum('total');
-
-                // Hindari pembagian dengan nol saat belum ada data
-                $totalLayanan = $totalLayanan ?: 1;
             @endphp
 
             {{-- Greeting --}}
@@ -197,7 +192,7 @@
                             ini</span>
                     </div>
                     <div class="text-xl md:text-2xl font-bold text-[#000]">{{ $totalPenitipan }}</div>
-                    <div class="text-xs text-[#000] mt-0.5">Total Penitipan</div>
+                    <div class="text-xs text-[#000] mt-0.5">Total Item Penitipan · {{ $totalHariIni }} transaksi</div>
                     <div class="mt-3 h-1.5 bg-white rounded-full overflow-hidden">
                         <div class="progress-fill"
                             style="width:{{ min(100, ($totalPenitipan / $targetPenitipan) * 100) }}%; background:#3b82f6">
@@ -224,74 +219,50 @@
                     <div class="flex justify-between mt-2" id="barLabels"></div>
                 </div>
 
-                {{-- Donut: Tipe Layanan --}}
+                {{-- Menu Terlaris (kategori penitipan) --}}
                 <div
                     class="bg-[#D4AF37]/15 backdrop-blur-xl border border-[#D4AF37]/30
                     rounded-2xl p-4 md:p-5 shadow-[0_8px_30px_rgba(212,175,55,0.15)] fade-up delay-5">
-                    <h3 class="font-bold text-black-900 text-sm mb-1">Tipe Layanan</h3>
-                    <p class="text-xs text-black-400 mb-4">Hari ini</p>
+                    <h3 class="font-bold text-black-900 text-sm mb-1">Menu Terlaris</h3>
+                    <p class="text-xs text-black-400 mb-4">Kategori penitipan · semua waktu</p>
 
                     @php
-                        $donutColors = ['#D4AF37', '#3b82f6', '#f97316', '#a855f7', '#ec4899'];
-                        $offset = 0;
+                        $barColors = ['#D4AF37', '#3b82f6', '#f97316', '#a855f7', '#ec4899'];
                     @endphp
 
-                    <div class="flex items-center justify-center mb-4">
-                        <div class="relative w-28 h-28">
-                            <svg viewBox="0 0 36 36" class="w-full h-full donut">
-                                <circle cx="18" cy="18" r="14" fill="none"
-                                    stroke="rgba(212,175,55,0.25)" stroke-width="4" />
-                                @foreach ($tipeLayanan as $idx => $item)
-                                    @php
-                                        $pct = ($item->total / $totalLayanan) * 100;
-                                        $dash = round($pct, 1);
-                                        $gap = 100 - $dash;
-                                        $color = $donutColors[$idx % count($donutColors)];
-                                    @endphp
-                                    <circle cx="18" cy="18" r="14" fill="none"
-                                        stroke="{{ $color }}" stroke-width="4"
-                                        stroke-dasharray="{{ $dash }} {{ $gap }}"
-                                        stroke-dashoffset="-{{ $offset }}" stroke-linecap="round" />
-                                    @php $offset += $dash @endphp
-                                @endforeach
-                            </svg>
-                            <div class="absolute inset-0 flex flex-col items-center justify-center">
-                                <span class="text-lg font-bold text-black-900">{{ $totalHariIni }}</span>
-                                <span class="text-[10px] text-black-400">titipan</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="flex flex-col gap-2">
-                        @forelse($tipeLayanan as $idx => $item)
+                    <div class="flex flex-col gap-3">
+                        @forelse ($layananTerlaris as $idx => $item)
                             @php
-                                $pctItem = round(($item->total / $totalLayanan) * 100);
-                                $color = $donutColors[$idx % count($donutColors)];
+                                $pctBar = round(($item->total_terjual / $maxTerjual) * 100);
+                                $col = $barColors[$idx % count($barColors)];
                             @endphp
-                            <div class="flex items-center justify-between text-xs">
-                                <div class="flex items-center gap-1.5">
-                                    <span class="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                                        style="background:{{ $color }}"></span>
-                                    <span class="text-black-600">{{ $item->name }}</span>
+                            <div class="flex items-center gap-3">
+                                <div class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold flex-shrink-0"
+                                    style="background:{{ $col }}22;color:{{ $col }}">{{ $idx + 1 }}</div>
+                                <div class="flex-1 min-w-0">
+                                    <div class="text-xs font-semibold text-black-800 truncate">{{ $item->name }}</div>
+                                    <div class="progress-bar mt-1">
+                                        <div class="progress-fill"
+                                            style="width:{{ $pctBar }}%; background:{{ $col }}"></div>
+                                    </div>
                                 </div>
-                                <span class="font-bold text-black-800">{{ $item->total }}
-                                    <span class="text-black-400 font-normal">({{ $pctItem }}%)</span>
-                                </span>
+                                <span
+                                    class="text-xs font-bold text-black-700 flex-shrink-0">{{ $item->total_terjual }}x</span>
                             </div>
                         @empty
-                            <div class="text-xs text-center text-black-400 py-4">Belum ada data hari ini</div>
+                            <div class="text-xs text-center text-black-400 py-6">Belum ada data penitipan</div>
                         @endforelse
                     </div>
                 </div>
             </div>
 
-            {{-- ROW 3: Tabel Penitipan Terakhir --}}
+            {{-- ROW 3: Penitipan Terakhir (data tabel + pagination) --}}
             <div class="grid grid-cols-1 gap-6">
 
                 <div class="bg-[#D4AF37]/15 rounded-2xl overflow-hidden fade-up delay-5">
                     <div class="flex items-center justify-between px-4 md:px-5 pt-4 pb-3 border-b border-black/20">
                         <h3 class="font-bold text-black-900 text-sm">Penitipan Terakhir</h3>
-                        <span class="text-[10px] text-black-400">5 terbaru</span>
+                        <span class="text-[10px] text-black-400">Terbaru di atas</span>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-xs">
@@ -303,31 +274,23 @@
                                     <th class="text-left px-3 py-2.5 text-black-400 font-semibold">Bayar</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                @forelse($antrianTerkini as $row)
-                                    <tr class="order-row border-t border-black-50">
-                                        <td class="px-4 py-3 font-semibold text-black-800">{{ $row->no_order }}</td>
-                                        <td class="px-3 py-3 text-black-500 truncate max-w-[160px]">
-                                            {{ $row->layanan }}</td>
-                                        <td class="px-3 py-3 font-bold text-black-800">Rp
-                                            {{ number_format($row->total, 0, ',', '.') }}</td>
-                                        <td class="px-3 py-3">
-                                            <span
-                                                class="px-2 py-0.5 rounded-md font-semibold text-[10px]
-                                                {{ $row->payment_method === 'Cash' ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-blue-50 text-blue-600' }}">
-                                                {{ $row->payment_method ?? '-' }}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="4" class="px-4 py-8 text-center text-black-400 text-xs">
-                                            Belum ada transaksi penitipan
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
+                            <tbody id="penitipanBody"></tbody>
                         </table>
+                    </div>
+
+                    {{-- Footer: per page + pagination --}}
+                    <div class="flex items-center justify-between px-4 py-3 border-t border-black/10 flex-wrap gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="text-[10px] text-black-400">Tampilkan</span>
+                            <select id="penitipanPerPage" onchange="changePenitipanPerPage()"
+                                class="text-xs border border-gray-200 rounded-lg px-2 py-1 bg-white text-gray-600 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/30 focus:border-[#D4AF37] transition-colors">
+                                <option value="5">5</option>
+                                <option value="10">10</option>
+                                <option value="30">30</option>
+                            </select>
+                            <span class="text-[10px] text-black-400" id="penitipanInfo"></span>
+                        </div>
+                        <div class="flex items-center gap-1" id="penitipanPagination"></div>
                     </div>
                 </div>
 
@@ -377,6 +340,111 @@
                 ).join('');
             }
         })();
+    </script>
+
+    <script>
+        // ════════════════════════════════════════
+        // DATA TABEL: PENITIPAN TERAKHIR
+        // ════════════════════════════════════════
+        const penitipanData = @json($riwayatPenitipan);
+        let penitipanPage = 1;
+        let penitipanPerPage = 5;
+
+        function escapeHtml(str) {
+            return String(str ?? '').replace(/[&<>"']/g, c => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            } [c]));
+        }
+
+        function changePenitipanPerPage() {
+            penitipanPerPage = parseInt(document.getElementById('penitipanPerPage').value);
+            penitipanPage = 1;
+            renderPenitipan();
+        }
+
+        function renderPenitipan() {
+            const tbody = document.getElementById('penitipanBody');
+            const total = penitipanData.length;
+            const start = (penitipanPage - 1) * penitipanPerPage;
+            const slice = penitipanData.slice(start, start + penitipanPerPage);
+
+            tbody.innerHTML = '';
+
+            if (slice.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-black-400 text-xs">
+                    Belum ada transaksi penitipan
+                </td></tr>`;
+            } else {
+                slice.forEach(o => {
+                    const isCash = (o.payment || '').toLowerCase() === 'cash';
+                    const tr = document.createElement('tr');
+                    tr.className = 'order-row border-t border-black-50';
+                    tr.innerHTML = `
+                        <td class="px-4 py-3 font-semibold text-black-800">${escapeHtml(o.no_order)}</td>
+                        <td class="px-3 py-3 text-black-500">${escapeHtml(o.layanan)}</td>
+                        <td class="px-3 py-3 font-bold text-black-800 whitespace-nowrap">Rp ${Number(o.total).toLocaleString('id-ID')}</td>
+                        <td class="px-3 py-3">
+                            <span class="px-2 py-0.5 rounded-md font-semibold text-[10px]
+                                ${isCash ? 'bg-[#D1FAE5] text-[#065F46]' : 'bg-blue-50 text-blue-600'}">
+                                ${escapeHtml(o.payment || '-')}
+                            </span>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+
+            document.getElementById('penitipanInfo').textContent =
+                total === 0 ? '' : `Menampilkan ${start + 1}–${Math.min(start + penitipanPerPage, total)} dari ${total} data`;
+
+            renderPenitipanPagination(total);
+        }
+
+        function renderPenitipanPagination(total) {
+            const container = document.getElementById('penitipanPagination');
+            container.innerHTML = '';
+            const totalPages = Math.ceil(total / penitipanPerPage);
+            if (totalPages <= 1) return;
+
+            const mkBtn = (label, page, disabled, active) => {
+                const b = document.createElement('button');
+                b.innerHTML = label;
+                b.disabled = disabled;
+                b.className =
+                    `px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors
+                    ${active ? 'bg-[#D4AF37] text-white border-[#D4AF37]' : ''}
+                    ${disabled ? 'text-black-300 border-black/10 cursor-default' : ''}
+                    ${!active && !disabled ? 'bg-white text-black-500 border-gray-200 hover:border-[#D4AF37] hover:text-[#D4AF37]' : ''}`;
+                if (!disabled && !active) b.onclick = () => {
+                    penitipanPage = page;
+                    renderPenitipan();
+                };
+                return b;
+            };
+
+            // Maksimal 5 nomor halaman di sekitar halaman aktif
+            let first = Math.max(1, penitipanPage - 2);
+            let last = Math.min(totalPages, first + 4);
+            first = Math.max(1, last - 4);
+
+            container.appendChild(mkBtn('&#8249;', penitipanPage - 1, penitipanPage === 1, false));
+            if (first > 1) {
+                container.appendChild(mkBtn(1, 1, false, false));
+                if (first > 2) container.appendChild(mkBtn('…', 1, true, false));
+            }
+            for (let p = first; p <= last; p++) container.appendChild(mkBtn(p, p, false, p === penitipanPage));
+            if (last < totalPages) {
+                if (last < totalPages - 1) container.appendChild(mkBtn('…', 1, true, false));
+                container.appendChild(mkBtn(totalPages, totalPages, false, false));
+            }
+            container.appendChild(mkBtn('&#8250;', penitipanPage + 1, penitipanPage === totalPages, false));
+        }
+
+        renderPenitipan();
     </script>
 
     @include('footer.footer')
