@@ -51,17 +51,21 @@ class MenuController extends Controller
         // dd($data);
 
         if ($request->hasFile("photo")) {
-            $data["photo"] = $request->file("photo")->store("menu", "public");
+            $file = $request->file("photo");
+            $filename = $file->hashName();
+        
+            $file->move(public_path('storage/menu'), $filename);
+        
+            $data["photo"] = "menu/" . $filename;
         }
 
         $data["terjual"] = 0;
-        $data["status"] = "aktif";
 
         Menu::create($data);
 
         return redirect("/dishes")->with(
             "success",
-            "Menu berhasil ditambahkan",
+            "Menu berhasil ditambahkan"
         );
     }
 
@@ -90,12 +94,18 @@ class MenuController extends Controller
  
         // Jika ada foto baru: hapus foto lama, simpan yang baru
         if ($request->hasFile('photo')) {
-            if ($menu->photo && Storage::disk('public')->exists($menu->photo)) {
-                Storage::disk('public')->delete($menu->photo);
+            if ($menu->photo && file_exists(public_path('storage/' . $menu->photo))) {
+                unlink(public_path('storage/' . $menu->photo));
             }
-            $data['photo'] = $request->file('photo')->store('menu', 'public');
+        
+            $file = $request->file('photo');
+            $filename = $file->hashName();
+        
+            $file->move(public_path('storage/menu'), $filename);
+        
+            $data['photo'] = 'menu/' . $filename;
+        
         } else {
-            // Tidak ada foto baru → pertahankan foto lama
             unset($data['photo']);
         }
  
@@ -108,8 +118,8 @@ class MenuController extends Controller
     {
         $menu = Menu::findOrFail($id);
 
-        if ($menu->photo && Storage::disk('public')->exists($menu->photo)) {
-            Storage::disk('public')->delete($menu->photo);
+        if ($menu->photo && file_exists(public_path('storage/' . $menu->photo))) {
+            unlink(public_path('storage/' . $menu->photo));
         }
 
         $menu->delete();
