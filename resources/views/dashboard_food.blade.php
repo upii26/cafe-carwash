@@ -269,6 +269,7 @@
                             <thead>
                                 <tr class="bg-black-50">
                                     <th class="text-left px-4 py-2.5 text-black-400 font-semibold">No. Order</th>
+                                    <th class="text-left px-3 py-2.5 text-black-400 font-semibold">Waktu</th>
                                     <th class="text-left px-3 py-2.5 text-black-400 font-semibold">Layanan</th>
                                     <th class="text-left px-3 py-2.5 text-black-400 font-semibold">Total</th>
                                     <th class="text-left px-3 py-2.5 text-black-400 font-semibold">Bayar</th>
@@ -350,6 +351,13 @@
         let penitipanPage = 1;
         let penitipanPerPage = 5;
 
+        const penitipanMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+        function formatPenitipanDate(dateStr) {
+            const [y, m, d] = dateStr.split('-');
+            return `${d} ${penitipanMonths[Number(m) - 1]} ${y}`;
+        }
+
         function escapeHtml(str) {
             return String(str ?? '').replace(/[&<>"']/g, c => ({
                 '&': '&amp;',
@@ -375,7 +383,7 @@
             tbody.innerHTML = '';
 
             if (slice.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-black-400 text-xs">
+                tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-black-400 text-xs">
                     Belum ada transaksi penitipan
                 </td></tr>`;
             } else {
@@ -385,6 +393,10 @@
                     tr.className = 'order-row border-t border-black-50';
                     tr.innerHTML = `
                         <td class="px-4 py-3 font-semibold text-black-800">${escapeHtml(o.no_order)}</td>
+                        <td class="px-3 py-3 text-black-500 whitespace-nowrap">
+                            ${formatPenitipanDate(o.date)}
+                            <br><span class="text-[10px] text-black-400">${escapeHtml(o.time)}</span>
+                        </td>
                         <td class="px-3 py-3 text-black-500">${escapeHtml(o.layanan)}</td>
                         <td class="px-3 py-3 font-bold text-black-800 whitespace-nowrap">Rp ${Number(o.total).toLocaleString('id-ID')}</td>
                         <td class="px-3 py-3">

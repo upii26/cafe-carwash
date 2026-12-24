@@ -85,13 +85,17 @@
                             Rp {{ number_format($totalSales, 0, ',', '.') }}
                         </div>
                     @endif
+                    <div class="text-[10px] text-gray-400 mt-1">
+                        {{ $periodLabel }}{{ $type === 'storage' ? '' : ' · termasuk PPN 11%' }}
+                    </div>
                 </div>
             </div>
 
             <!-- Chart: Makanan & Minuman -->
             <div id="chartFoodWrapper" class="bg-white rounded-2xl p-4 mb-4 {{ $type !== 'food' ? 'hidden' : '' }}">
                 <div class="flex items-center justify-between mb-3">
-                    <span class="text-sm font-bold text-gray-900">Penjualan Makanan &amp; Minuman per Bulan</span>
+                    <span class="text-sm font-bold text-gray-900">Penjualan Makanan &amp; Minuman per Bulan (termasuk PPN)
+                        <span class="text-xs font-normal text-gray-400">· {{ $chartPeriodLabel }}</span></span>
                     <span class="flex items-center gap-1.5 text-xs text-gray-500">
                         <span class="w-2.5 h-2.5 rounded-sm bg-[#D4AF37]"></span> Total / bulan
                     </span>
@@ -105,7 +109,8 @@
             <div id="chartCarwashWrapper"
                 class="bg-white rounded-2xl p-4 mb-4 {{ $type !== 'carwash' ? 'hidden' : '' }}">
                 <div class="flex items-center justify-between mb-3">
-                    <span class="text-sm font-bold text-gray-900">Penjualan Carwash per Bulan</span>
+                    <span class="text-sm font-bold text-gray-900">Penjualan Carwash per Bulan (termasuk PPN)
+                        <span class="text-xs font-normal text-gray-400">· {{ $chartPeriodLabel }}</span></span>
                     <span class="flex items-center gap-1.5 text-xs text-gray-500">
                         <span class="w-2.5 h-2.5 rounded-sm bg-[#D85A30]"></span> Total / bulan
                     </span>
@@ -119,9 +124,10 @@
             <div id="chartStorageWrapper"
                 class="bg-white rounded-2xl p-4 mb-4 {{ $type !== 'storage' ? 'hidden' : '' }}">
                 <div class="flex items-center justify-between mb-3">
-                    <span class="text-sm font-bold text-gray-900">Penjualan Penitipan per Bulan</span>
+                    <span class="text-sm font-bold text-gray-900">Jumlah Item Penitipan per Bulan
+                        <span class="text-xs font-normal text-gray-400">· {{ $chartPeriodLabel }}</span></span>
                     <span class="flex items-center gap-1.5 text-xs text-gray-500">
-                        <span class="w-2.5 h-2.5 rounded-sm bg-[#378ADD]"></span> Total / bulan
+                        <span class="w-2.5 h-2.5 rounded-sm bg-[#378ADD]"></span> Item / bulan
                     </span>
                 </div>
                 <div style="position: relative; width: 100%; height: 260px;">
@@ -229,15 +235,9 @@
         const showService = @json($type === 'storage');
         const colCount = showService ? 7 : 6;
 
-        // Kolom Layanan hanya menampilkan item dengan category_id ini
-        const SERVICE_CATEGORY_ID = 4;
-
-        // Item yang ditampilkan di kolom Menu (tab Penitipan: hanya kategori 4)
+        // Item yang masuk tab aktif (sudah ditandai `in_tab` dari controller)
         function menuItemsOf(o) {
-            const all = o.items || [];
-            return showService ?
-                all.filter(i => Number(i.category_id) === SERVICE_CATEGORY_ID) :
-                all;
+            return (o.items || []).filter(i => i.in_tab);
         }
 
         // Isi kolom Menu = menu.name dari item
@@ -293,7 +293,7 @@
                 <td class="px-4 py-3 text-center text-gray-700">${o.table}</td>
                 <td class="px-4 py-3 text-gray-700">${o.payment}</td>
                 <td class="px-4 py-3 text-right font-bold text-[#D4AF37]">
-                    ${showService ? (o.total_item + ' item') : formatRp(o.total)}
+                    ${showService ? (o.total_item + ' item') : formatRp(o.total_sales)}
                 </td>
                 <td class="px-4 py-3 text-center">
                     <button onclick="printReceipt(${o.id})"
@@ -372,17 +372,19 @@
                 data: {
                     labels: monthlyStorageData.map(d => d.month),
                     datasets: [{
-                        label: 'Penitipan',
+                        label: 'Item Penitipan',
                         data: monthlyStorageData.map(d => d.total),
                         backgroundColor: '#378ADD',
                         borderRadius: 4
                     }]
                 },
-                options: chartOptions()
+                options: chartOptions('item')
             });
         }
 
-        function chartOptions() {
+        // unit: 'rupiah' (default) atau 'item'
+        function chartOptions(unit = 'rupiah') {
+            const isItem = unit === 'item';
             return {
                 responsive: true,
                 maintainAspectRatio: false,
@@ -392,7 +394,9 @@
                     },
                     tooltip: {
                         callbacks: {
-                            label: (ctx) => ctx.dataset.label + ': Rp ' + ctx.parsed.y.toLocaleString('id-ID')
+                            label: (ctx) => isItem ?
+                                ctx.dataset.label + ': ' + ctx.parsed.y.toLocaleString('id-ID') + ' item' :
+                                ctx.dataset.label + ': Rp ' + ctx.parsed.y.toLocaleString('id-ID')
                         }
                     }
                 },
@@ -403,7 +407,10 @@
                         }
                     },
                     y: {
-                        ticks: {
+                        beginAtZero: true,
+                        ticks: isItem ? {
+                            precision: 0
+                        } : {
                             callback: (v) => 'Rp ' + (v / 1000000).toLocaleString('id-ID') + 'jt'
                         }
                     }

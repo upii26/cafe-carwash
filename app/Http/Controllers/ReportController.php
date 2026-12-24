@@ -19,8 +19,8 @@ class ReportController extends Controller
         'storage' => ['Penitipan'],
     ];
 
-    // ID kategori Penitipan (dipakai untuk menghitung total item)
-    private const STORAGE_CATEGORY_ID = 4;
+    // Tarif PPN yang dipakai di POS (OrderController: subtotal * 0.11)
+    private const PPN_RATE = 0.11;
 
     public function index(Request $request)
     {
@@ -28,6 +28,10 @@ class ReportController extends Controller
         $type = array_key_exists($request->type, self::CATEGORY_MAP)
             ? $request->type
             : 'food';
+
+        $categories      = self::CATEGORY_MAP[$type];
+        $categoriesLower = array_map('strtolower', $categories);
+        $isStorage       = $type === 'storage';
 
         $from = $request->from;
         $to   = $request->to;
@@ -39,41 +43,51 @@ class ReportController extends Controller
 
         // ════════════════════════════════════════
         // FILTER TANGGAL UNTUK TABEL
-        // Default: hari ini jika belum ada filter
+        // Default: semua data (total keseluruhan) jika belum ada filter
         // ════════════════════════════════════════
-        if (!$hasFilter) {
-            $query->whereBetween('created_at', [
-                now()->startOfDay(),
-                now()->endOfDay(),
-            ]);
-        } else {
-            if ($from) {
-                $query->where('created_at', '>=', Carbon::parse($from)->startOfDay());
-            }
-
-            if ($to) {
-                $query->where('created_at', '<=', Carbon::parse($to)->endOfDay());
-            }
+        if ($from) {
+            $query->where('created_at', '>=', Carbon::parse($from)->startOfDay());
         }
 
-        // Filter kategori sesuai tab aktif
-        $query->whereHas('items.category', function ($q) use ($type) {
-            $q->whereIn('name_category', self::CATEGORY_MAP[$type]);
+        if ($to) {
+            $query->where('created_at', '<=', Carbon::parse($to)->endOfDay());
+        }
+
+        // Hanya order yang berisi item kategori tab aktif
+        $query->whereHas('items.category', function ($q) use ($categories) {
+            $q->whereIn('name_category', $categories);
         });
 
         $orders = $query->latest()->get();
 
-        // SUMMARY
-        $totalTransaction = $orders->count();
-        // Tab Penitipan: jumlah item (qty). Tab lain: nominal rupiah.
-        $totalSales = $type === 'storage'
-            ? $orders->sum(fn ($o) => $o->items
-                ->where('category_menu_id', self::STORAGE_CATEGORY_ID)
-                ->sum('qty'))
-            : $orders->sum('total');
+        // ════════════════════════════════════════
+        // DATA TABEL & STRUK
+        //  - total        : total order (dipakai struk, sudah termasuk PPN)
+        //  - total_sales  : penjualan item kategori tab ini (termasuk PPN 11%)
+        //                   -> dasar yang sama dengan chart
+        //  - total_item   : jumlah qty item kategori tab ini
+        //  - in_tab       : penanda item milik kategori tab aktif
+        // ════════════════════════════════════════
+        $ordersJs = $orders->map(function ($order) use ($type, $categoriesLower) {
+            $items = $order->items->map(function ($item) use ($categoriesLower) {
+                $subtotal = (float) ($item->subtotal ?? ($item->price * $item->qty));
 
-        // TRANSFORM ORDERS UNTUK PRINT STRUK DI FE
-        $ordersJs = $orders->map(function ($order) use ($type) {
+                return [
+                    'name'         => $item->menu->name ?? '-',
+                    'qty'          => (int) $item->qty,
+                    'price'        => (float) $item->price,
+                    'subtotal'     => $subtotal,
+                    'subtotal_ppn' => round($subtotal * (1 + self::PPN_RATE)),
+                    'in_tab'       => in_array(
+                        strtolower($item->category->name_category ?? ''),
+                        $categoriesLower,
+                        true
+                    ),
+                ];
+            });
+
+            $tabItems = $items->where('in_tab', true);
+
             return [
                 'id'            => $order->id,
                 'order_code'    => $order->no_order,
@@ -83,20 +97,30 @@ class ReportController extends Controller
                 'date'          => $order->created_at->format('Y-m-d'),
                 'time'          => $order->created_at->format('H:i'),
                 'total'         => (float) $order->total,
-                'total_item'    => (int) $order->items
-                    ->where('category_menu_id', self::STORAGE_CATEGORY_ID)
-                    ->sum('qty'),
+                'total_sales'   => (float) $tabItems->sum('subtotal_ppn'),
+                'total_item'    => (int) $tabItems->sum('qty'),
                 'category_type' => $type,
-                'items' => $order->items->map(function ($item) {
-                    return [
-                        'name'        => $item->menu->name ?? '-',
-                        'qty'         => $item->qty,
-                        'price'       => (float) $item->price,
-                        'category_id' => $item->category_menu_id,
-                    ];
-                })->values(),
+                'items'         => $items->values(),
             ];
         })->values();
+
+        // SUMMARY (dasar hitungan sama dengan kolom tabel & chart)
+        $totalTransaction = $orders->count();
+        $totalSales = $isStorage
+            ? $ordersJs->sum('total_item')   // Penitipan: jumlah item
+            : $ordersJs->sum('total_sales'); // Cafe & Carwash: nominal termasuk PPN
+
+        // Keterangan periode agar mudah dibandingkan
+        if ($hasFilter) {
+            $periodLabel = 'Periode '
+                . ($from ? Carbon::parse($from)->translatedFormat('d M Y') : 'awal')
+                . ' – '
+                . ($to ? Carbon::parse($to)->translatedFormat('d M Y') : 'sekarang');
+            $chartPeriodLabel = 'sesuai filter tanggal';
+        } else {
+            $periodLabel = 'Semua data (total keseluruhan)';
+            $chartPeriodLabel = 'tahun ' . now()->year;
+        }
 
         // ════════════════════════════════════════
         // CHART PER BULAN
@@ -108,7 +132,8 @@ class ReportController extends Controller
 
         $chartFood    = $this->getMonthlyChartData(self::CATEGORY_MAP['food'], $chartFrom, $chartTo);
         $chartCarwash = $this->getMonthlyChartData(self::CATEGORY_MAP['carwash'], $chartFrom, $chartTo);
-        $chartStorage = $this->getMonthlyChartData(self::CATEGORY_MAP['storage'], $chartFrom, $chartTo);
+        // Penitipan: jumlah item (qty), bukan nominal
+        $chartStorage = $this->getMonthlyChartData(self::CATEGORY_MAP['storage'], $chartFrom, $chartTo, 'qty');
 
         return view('report.index', [
             'orders'           => $orders,
@@ -118,6 +143,8 @@ class ReportController extends Controller
             'chartStorage'     => $chartStorage,
             'totalTransaction' => $totalTransaction,
             'totalSales'       => $totalSales,
+            'periodLabel'      => $periodLabel,
+            'chartPeriodLabel' => $chartPeriodLabel,
             'type'             => $type,
             'from'             => $from,
             'to'               => $to,
@@ -125,8 +152,15 @@ class ReportController extends Controller
         ]);
     }
 
-    private function getMonthlyChartData(array $categories, $from = null, $to = null)
+    /**
+     * @param string $metric 'subtotal' (nominal termasuk PPN) atau 'qty' (jumlah item)
+     */
+    private function getMonthlyChartData(array $categories, $from = null, $to = null, string $metric = 'subtotal')
     {
+        $sumExpr = $metric === 'qty'
+            ? 'SUM(order_items.qty)'
+            : 'SUM(ROUND(order_items.subtotal * ' . (1 + self::PPN_RATE) . '))';
+
         $query = OrderItem::query()
             ->join('category_menu', 'category_menu.id', '=', 'order_items.category_menu_id')
             ->whereIn('category_menu.name_category', $categories);
@@ -144,7 +178,7 @@ class ReportController extends Controller
         }
 
         $monthly = $query
-            ->selectRaw('MONTH(order_items.created_at) as month, SUM(order_items.subtotal) as total')
+            ->selectRaw("MONTH(order_items.created_at) as month, {$sumExpr} as total")
             ->groupBy('month')
             ->orderBy('month')
             ->get();

@@ -1103,6 +1103,9 @@
                             <div class="complete-item" id="ci-cat">
                                 <span class="ci-dot"></span> Kategori
                             </div>
+                            <div class="complete-item" id="ci-desc">
+    <span class="ci-dot"></span> Deskripsi <span style="opacity:.6">(opsional)</span>
+</div>
                         </div>
                     </div>
 
@@ -1196,74 +1199,80 @@
         }
 
         // ── FIX 3: updatePreview — pakai ID yang benar (mvStock, mvPortion, ci-*)
-        function updatePreview() {
-            var name = (document.getElementById('menuName') && document.getElementById('menuName').value.trim()) || '';
-            var desc = (document.getElementById('menuDesc') && document.getElementById('menuDesc').value.trim()) || '';
-            var price = (document.getElementById('menuPrice') && document.getElementById('menuPrice').value) || '';
-            var st = (document.getElementById('menuStock') && document.getElementById('menuStock').value) || '';
-            var por = (document.getElementById('menuPortion') && document.getElementById('menuPortion').value.trim()) || '';
+        // ── updatePreview — preview kartu menu + kelengkapan (25 / 50 / 75 / 
+function updatePreview() {
+    var name = (document.getElementById('menuName') && document.getElementById('menuName').value.trim()) || '';
+    var desc = (document.getElementById('menuDesc') && document.getElementById('menuDesc').value.trim()) || '';
+    var price = (document.getElementById('menuPrice') && document.getElementById('menuPrice').value) || '';
+    var st = (document.getElementById('menuStock') && document.getElementById('menuStock').value) || '';
+    var por = (document.getElementById('menuPortion') && document.getElementById('menuPortion').value.trim()) || '';
 
-            // Preview card
-            document.getElementById('mcName').textContent = name || 'Nama Menu';
-            var de = document.getElementById('mcDesc');
-            de.textContent = desc;
-            de.style.display = desc ? '' : 'none';
+    // Preview card
+    document.getElementById('mcName').textContent = name || 'Nama Menu';
+    var de = document.getElementById('mcDesc');
+    de.textContent = desc;
+    de.style.display = desc ? '' : 'none';
 
-            document.getElementById('mcPrice').textContent = price ?
-                'Rp ' + parseInt(price).toLocaleString('id-ID') :
-                'Rp —';
+    document.getElementById('mcPrice').textContent = price ?
+        'Rp ' + parseInt(price).toLocaleString('id-ID') :
+        'Rp —';
 
-            document.getElementById('mcCat').textContent = selCat ? CL[selCat] : 'Kategori';
+    // Kategori baru yang belum ada di CE / CB / CL tetap aman (pakai nilai bawaan)
+    var catLabel = selCat ? (CL[selCat] || selCat) : 'Kategori';
+    document.getElementById('mcCat').textContent = catLabel;
 
-            // Gambar / emoji di preview
-            var ia = document.getElementById('mcImg');
-            if (imgSrc) {
-                ia.innerHTML = '<img src="' + imgSrc + '" alt="">';
-                ia.style.background = '';
-            } else {
-                ia.innerHTML = selCat ? CE[selCat] : '🍽️';
-                ia.style.background = selCat ? CB[selCat] : '#e6faf6';
-            }
+    // Gambar / emoji di preview
+    var ia = document.getElementById('mcImg');
+    if (imgSrc) {
+        ia.innerHTML = '<img src="' + imgSrc + '" alt="">';
+        ia.style.background = '';
+    } else {
+        ia.innerHTML = selCat ? (CE[selCat] || '📦') : '🍽️';
+        ia.style.background = selCat ? (CB[selCat] || '#f8fafc') : '#e6faf6';
+    }
 
-            // Badge kategori
-            var badges = document.getElementById('mcBadges');
-            if (selCat && selCat !== 'all') {
-                badges.innerHTML = '<span class="mc-badge" style="background:' + CB[selCat] + ';color:var(--s600)">' + CL[
-                    selCat] + '</span>';
-            } else {
-                badges.innerHTML = '';
-            }
+    // Badge kategori
+    var badges = document.getElementById('mcBadges');
+    if (selCat && selCat !== 'all') {
+        badges.innerHTML = '<span class="mc-badge" style="background:' + (CB[selCat] || '#f8fafc') +
+            ';color:var(--s600)">' + catLabel + '</span>';
+    } else {
+        badges.innerHTML = '';
+    }
 
-            // FIX: gunakan ID yang sudah ada di HTML (mvStock, mvPortion)
-            document.getElementById('mvStock').textContent = st ? st + ' porsi' : '—';
-            document.getElementById('mvPortion').textContent = por || '—';
+    document.getElementById('mvStock').textContent = st ? st + ' porsi' : '—';
+    document.getElementById('mvPortion').textContent = por || '—';
 
-            // FIX: gunakan ID ci-img, ci-name, ci-price, ci-cat, ci-desc yang ada di HTML
-            var checks = {
-                img: !!imgSrc,
-                name: !!name,
-                price: !!price && Number(price) > 0,
-                cat: !!selCat,
-            };
-            var keys = Object.keys(checks);
-            var filled = keys.filter(function(k) {
-                return checks[k];
-            }).length;
-            var pct = Math.round(filled / keys.length * 100);
+    // Kelengkapan: 4 field wajib @ 25% (deskripsi opsional, tidak dihitung)
+    var checks = {
+        img: !!imgSrc,
+        name: !!name,
+        price: !!price && Number(price) > 0,
+        cat: !!selCat
+    };
+    var keys = Object.keys(checks);
+    var filled = keys.filter(function(k) {
+        return checks[k];
+    }).length;
+    var pct = Math.round(filled / keys.length * 100); // 0, 25, 50, 75, 100
 
-            document.getElementById('pctText').textContent = pct + '%';
-            document.getElementById('pctText').style.color =
-                pct >= 80 ? '#D4AF37' : pct >= 40 ? '#f97316' : '#94a3b8';
+    document.getElementById('pctText').textContent = pct + '%';
+    document.getElementById('pctText').style.color =
+        pct >= 75 ? '#D4AF37' : pct >= 50 ? '#f97316' : '#94a3b8';
 
-            var bar = document.getElementById('barFill');
-            bar.style.width = pct + '%';
-            bar.style.background = pct >= 80 ? '#D4AF37' : pct >= 40 ? '#f97316' : '#e2e8f0';
+    var bar = document.getElementById('barFill');
+    bar.style.width = pct + '%';
+    bar.style.background = pct >= 75 ? '#D4AF37' : pct >= 50 ? '#f97316' : '#94a3b8';
 
-            keys.forEach(function(k) {
-                var el = document.getElementById('ci-' + k);
-                if (el) el.classList.toggle('done', checks[k]);
-            });
-        }
+    keys.forEach(function(k) {
+        var el = document.getElementById('ci-' + k);
+        if (el) el.classList.toggle('done', checks[k]);
+    });
+
+    // Deskripsi tetap ditandai kalau diisi, tapi tidak masuk persentase
+    var descEl = document.getElementById('ci-desc');
+    if (descEl) descEl.classList.toggle('done', !!desc);
+}
 
         // ── Sinkronisasi stepper ───────────────────────────────────────────
         function syncStep() {

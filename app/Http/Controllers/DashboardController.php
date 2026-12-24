@@ -295,6 +295,8 @@ public function Indexfood()
         ->get()
         ->map(fn ($order) => [
             'no_order' => $order->no_order,
+            'date'     => $order->created_at->format('Y-m-d'),
+            'time'     => $order->created_at->format('H:i'),
             'layanan'  => $order->items
                 ->map(fn ($i) => ($i->menu->name ?? 'Layanan') . ' ×' . $i->qty)
                 ->implode(', '),
@@ -328,7 +330,6 @@ public function Indexfood()
         'maxTerjual'
     ));
 }
-
 
     
 }
